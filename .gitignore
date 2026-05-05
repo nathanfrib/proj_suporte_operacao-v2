@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+.python_version
+tests/
+output/
+/indicadores_sgteleasst.xlsx
+/build
+/dist
+run_app.py
+run_app.spec
