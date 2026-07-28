@@ -9,3 +9,4 @@ output/
 /dist
 run_app.py
 run_app.spec
+examples/
