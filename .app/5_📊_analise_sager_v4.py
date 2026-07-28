@@ -5,7 +5,7 @@ import zipfile
 import io
 import re
 import openpyxl
-from openpyxl.styles import PatternFill, Font
+from openpyxl.styles import PatternFill, Font, Alignment
 import os
 import pyodbc
 from dotenv import load_dotenv
@@ -136,6 +136,26 @@ def _arredondar_dataframe(df, casas=3):
 
 def _upload_key(*files):
     return tuple((f.name, getattr(f, 'size', None)) if f is not None else None for f in files)
+
+
+def formatar_planilha_excel_sager(ws, colunas_alteradas_excel):
+    """Aplica Calibri 11, cabeçalho azul padrão e verde escuro nas colunas contestáveis."""
+    fill_header = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+    fill_header_alterada = PatternFill(start_color="155724", end_color="155724", fill_type="solid")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    font_body = Font(name="Calibri", size=11)
+    align_header = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    colunas_alteradas_set = set(colunas_alteradas_excel)
+
+    for col in range(1, ws.max_column + 1):
+        cell = ws.cell(row=1, column=col)
+        cell.font = font_header
+        cell.alignment = align_header
+        cell.fill = fill_header_alterada if col in colunas_alteradas_set else fill_header
+
+    for row in range(2, ws.max_row + 1):
+        for col in range(1, ws.max_column + 1):
+            ws.cell(row=row, column=col).font = font_body
 
 
 # ==============================================================================
@@ -800,12 +820,6 @@ if uploaded_file_ons_geral and uploaded_file_ons_ref and uploaded_file_scada and
                     
                     # 3. Gerar Excel
                     output = io.BytesIO()
-                    
-                    # Estilos
-                    verde_claro = PatternFill(start_color="D4EDDA", end_color="D4EDDA", fill_type="solid") # soft light green
-                    fonte_verde_escura = Font(color="155724", bold=True) # dark green font
-                    vermelho_claro = PatternFill(start_color="FFCCCC", end_color="FFCCCC", fill_type="solid") # light red for quality error
-                    fonte_vermelha = Font(color="FF0000")
 
                     with pd.ExcelWriter(output, engine='openpyxl') as writer:
                         for sheet, df in st.session_state.resultados_sager.items():
@@ -828,31 +842,8 @@ if uploaded_file_ons_geral and uploaded_file_ons_ref and uploaded_file_scada and
                             df_excel.to_excel(writer, sheet_name=sheet, index=False)
                             ws = writer.sheets[sheet]
 
-                            # Índices das colunas de Qualidade no Excel (1-based)
-                            colunas_qualidade_excel = [i+1 for i, c in enumerate(df_excel.columns) if "Qualidade" in c]
-                            
-                            # Índices das colunas Alteradas no Excel (1-based)
-                            colunas_alteradas_excel = [i+1 for i, c in enumerate(df_excel.columns) if "Alterada" in c]
-
-                            # Aplicar preenchimentos e fontes nas linhas (vermelho apenas se houver dado contestado)
-                            for row in range(2, ws.max_row + 1):
-                                has_altered_data = False
-                                for col_idx in colunas_alteradas_excel:
-                                    valor = ws.cell(row=row, column=col_idx).value
-                                    if valor is not None and not pd.isna(valor) and str(valor).strip() != "":
-                                        has_altered_data = True
-                                        break
-
-                                if has_altered_data:
-                                    # Linha inteira pintada de vermelho claro se houver contestação
-                                    for col in range(1, ws.max_column + 1):
-                                        ws.cell(row=row, column=col).fill = vermelho_claro
-                                        ws.cell(row=row, column=col).font = fonte_vermelha
-
-                            # Formatar cabeçalhos das colunas "Alterada" em verde claro com fonte verde escura
-                            for col_idx in colunas_alteradas_excel:
-                                ws.cell(row=1, column=col_idx).fill = verde_claro
-                                ws.cell(row=1, column=col_idx).font = fonte_verde_escura
+                            colunas_alteradas_excel = [i + 1 for i, c in enumerate(df_excel.columns) if "Alterada" in c]
+                            formatar_planilha_excel_sager(ws, colunas_alteradas_excel)
 
                     output.seek(0)
                     st.session_state.excel_data = output.getvalue()
